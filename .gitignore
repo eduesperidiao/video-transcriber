@@ -1,0 +1,7 @@
+.env
+.keys.json
+.history.json
+venv/
+__pycache__/
+*.pyc
+.streamlit/
