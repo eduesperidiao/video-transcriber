@@ -199,7 +199,7 @@ def download_video_from_url(url: str, output_dir: str) -> tuple[str, str]:
 
 
 def validate_url(url: str) -> bool:
-    patterns = ["youtube.com", "youtu.be", "instagram.com"]
+    patterns = ["youtube.com", "youtu.be", "instagram.com", "tiktok.com"]
     return any(p in url.lower() for p in patterns)
 
 
@@ -276,7 +276,7 @@ Responda EXATAMENTE neste formato (use os marcadores abaixo):
 [carrossel completo com cada slide identificado]"""
 
     message = client.messages.create(
-        model="claude-sonnet-4-20250514",
+        model="claude-sonnet-4-6",
         max_tokens=4096,
         messages=[{"role": "user", "content": prompt}],
     )
@@ -414,10 +414,10 @@ uploaded_files = st.file_uploader(
     help="Formatos aceitos: MP4, MOV, AVI, MKV, WebM, M4V",
 )
 
-st.markdown("**Ou cole links do YouTube / Instagram (um por linha):**")
+st.markdown("**Ou cole links do YouTube / Instagram / TikTok (um por linha):**")
 url_input = st.text_area(
     "Links",
-    placeholder="https://www.youtube.com/watch?v=...\nhttps://www.instagram.com/reel/...",
+    placeholder="https://www.youtube.com/watch?v=...\nhttps://www.instagram.com/reel/...\nhttps://www.tiktok.com/@usuario/video/...",
     label_visibility="collapsed",
     height=100,
 )
@@ -431,7 +431,7 @@ if url_input.strip():
             if validate_url(line):
                 urls.append(line)
             else:
-                st.warning(f"Link não reconhecido (use YouTube ou Instagram): {line}")
+                st.warning(f"Link não reconhecido (use YouTube, Instagram ou TikTok): {line}")
 
 # Contagem
 total_videos = len(uploaded_files) + len(urls)
