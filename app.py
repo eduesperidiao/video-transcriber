@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 # --- Carregar variaveis de ambiente ---
 load_dotenv(Path(__file__).parent / ".env", override=True)
 
-OPENAI_KEY = os.getenv("OPENAI_API_KEY", "")
+GROQ_KEY = os.getenv("GROQ_API_KEY", "")
 ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 
 # --- Configuracao da pagina ---
@@ -204,11 +204,11 @@ def validate_url(url: str) -> bool:
 
 
 def transcribe_audio(audio_path: str, api_key: str) -> str:
-    from openai import OpenAI
-    client = OpenAI(api_key=api_key)
+    from groq import Groq
+    client = Groq(api_key=api_key)
     with open(audio_path, "rb") as f:
         response = client.audio.transcriptions.create(
-            model="whisper-1",
+            model="whisper-large-v3",
             file=f,
             language="pt",
             response_format="text",
@@ -288,7 +288,7 @@ Responda EXATAMENTE neste formato (use os marcadores abaixo):
 def process_single_video(
     video_path: str,
     video_name: str,
-    openai_key: str,
+    groq_key: str,
     anthropic_key: str,
     status_container,
 ) -> dict | None:
@@ -308,7 +308,7 @@ def process_single_video(
     # Transcrever
     with status_container.status("Transcrevendo áudio...", expanded=True) as status:
         try:
-            transcription = transcribe_audio(audio_path, openai_key)
+            transcription = transcribe_audio(audio_path, groq_key)
             word_count = len(transcription.split())
             status.update(label=f"Transcrição completa ({word_count} palavras)", state="complete")
         except Exception as e:
@@ -387,7 +387,7 @@ def display_result(result: dict, key_prefix: str = ""):
 
 
 # --- Verificar chaves ---
-keys_ok = bool(OPENAI_KEY and OPENAI_KEY != "SUA_CHAVE_OPENAI_AQUI"
+keys_ok = bool(GROQ_KEY and GROQ_KEY != "SUA_CHAVE_GROQ_AQUI"
                and ANTHROPIC_KEY and ANTHROPIC_KEY != "SUA_CHAVE_ANTHROPIC_AQUI")
 
 # --- Interface principal ---
@@ -400,7 +400,7 @@ st.markdown(
 if not keys_ok:
     st.error(
         "As chaves de API não estão configuradas. "
-        "Edite o arquivo `.env` na pasta do projeto com suas chaves da OpenAI e Anthropic."
+        "Edite o arquivo `.env` na pasta do projeto com suas chaves da Groq e Anthropic."
     )
     st.stop()
 
@@ -463,7 +463,7 @@ if total_videos > 0:
                 status_container = st.container()
                 result = process_single_video(
                     video_path, uploaded_file.name,
-                    OPENAI_KEY, ANTHROPIC_KEY, status_container,
+                    GROQ_KEY, ANTHROPIC_KEY, status_container,
                 )
                 if result:
                     results.append(result)
@@ -487,7 +487,7 @@ if total_videos > 0:
 
                 result = process_single_video(
                     video_path, video_name,
-                    OPENAI_KEY, ANTHROPIC_KEY, status_container,
+                    GROQ_KEY, ANTHROPIC_KEY, status_container,
                 )
                 if result:
                     results.append(result)
