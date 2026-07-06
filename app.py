@@ -1,7 +1,14 @@
+import sys
+import os
+
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+if sys.stdout.encoding != "utf-8":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+
 import streamlit as st
 import tempfile
 import subprocess
-import os
 import json
 import re
 from datetime import datetime
