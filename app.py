@@ -149,7 +149,7 @@ st.markdown("""
 def load_history() -> list:
     if HISTORY_FILE.exists():
         try:
-            return json.loads(HISTORY_FILE.read_text())
+            return json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             return []
     return []
@@ -159,7 +159,7 @@ def save_history(entry: dict):
     history = load_history()
     history.insert(0, entry)
     history = history[:MAX_HISTORY]
-    HISTORY_FILE.write_text(json.dumps(history, ensure_ascii=False, indent=2))
+    HISTORY_FILE.write_text(json.dumps(history, ensure_ascii=True, indent=2), encoding="utf-8")
 
 
 def extract_audio(video_path: str) -> str:
@@ -246,9 +246,7 @@ def parse_generated_content(raw_text: str) -> dict:
 
 
 def generate_content(transcription: str, api_key: str) -> dict:
-    import anthropic
-    transcription = transcription.encode("utf-8", errors="replace").decode("utf-8")
-    client = anthropic.Anthropic(api_key=api_key)
+    import urllib.request
 
     prompt = (
         "Voce e um especialista em criacao de conteudo para redes sociais.\n\n"
@@ -270,7 +268,7 @@ def generate_content(transcription: str, api_key: str) -> dict:
         "- Adapte todo o conteudo ao tom de voz detectado na transcricao.\n"
         "- Responda em portugues brasileiro, com acentos e cedilhas normalmente.\n\n"
         "Transcricao do video:\n---\n"
-        f"{transcription}\n"
+        + transcription + "\n"
         "---\n\n"
         "Responda EXATAMENTE neste formato (use os marcadores abaixo):\n"
         "===TOM===\n[tom detectado]\n"
@@ -279,13 +277,26 @@ def generate_content(transcription: str, api_key: str) -> dict:
         "===CARROSSEL===\n[carrossel completo com cada slide identificado]"
     )
 
-    message = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=4096,
-        messages=[{"role": "user", "content": prompt}],
+    body = json.dumps({
+        "model": "claude-sonnet-4-6",
+        "max_tokens": 4096,
+        "messages": [{"role": "user", "content": prompt}],
+    }, ensure_ascii=True)
+
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages",
+        data=body.encode("ascii"),
+        headers={
+            "Content-Type": "application/json",
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+        },
     )
 
-    raw_text = message.content[0].text
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        result = json.loads(resp.read().decode("utf-8"))
+
+    raw_text = result["content"][0]["text"]
     return parse_generated_content(raw_text)
 
 
