@@ -1,8 +1,13 @@
+# -*- coding: utf-8 -*-
 import sys
 import os
 
-os.environ.setdefault("PYTHONIOENCODING", "utf-8")
-if sys.stdout.encoding != "utf-8":
+os.environ["PYTHONUTF8"] = "1"
+os.environ["PYTHONIOENCODING"] = "utf-8"
+os.environ["LANG"] = "C.UTF-8"
+os.environ["LC_ALL"] = "C.UTF-8"
+
+if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
 
@@ -242,6 +247,7 @@ def parse_generated_content(raw_text: str) -> dict:
 
 def generate_content(transcription: str, api_key: str) -> dict:
     import anthropic
+    transcription = transcription.encode("utf-8", errors="replace").decode("utf-8")
     client = anthropic.Anthropic(api_key=api_key)
 
     prompt = (
