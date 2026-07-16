@@ -244,43 +244,34 @@ def generate_content(transcription: str, api_key: str) -> dict:
     import anthropic
     client = anthropic.Anthropic(api_key=api_key)
 
-    prompt = f"""Você é um especialista em criação de conteúdo para redes sociais.
-
-Com base na transcrição de um vídeo abaixo, faça o seguinte:
-
-1. Identifique o TOM DE VOZ predominante da transcrição (profissional, casual, educativo, motivacional, técnico, etc.)
-2. Crie um TÍTULO curto e chamativo para o vídeo (máximo 10 palavras)
-3. Crie uma LEGENDA para Instagram/redes sociais com hashtags e chamada para ação. Máximo 300 palavras.
-4. Crie um texto para CARROSSEL de Instagram seguindo estas instruções rigorosas:
-
-INSTRUÇÕES DO CARROSSEL:
-- Linguagem: direta, simples e natural. Sem linguagem acadêmica, técnica ou rebuscada. Frases curtas e impactantes. Soe como alguém experiente falando, não como um robô ensinando.
-- Slide 1 (gancho): Precisa gerar impacto imediato. Use tensão, contraste ou dor clara. Evite frases genéricas ou clichês. O leitor deve pensar "isso é sobre mim".
-- Slides 2 a 6: Desenvolvimento com progressão lógica e retenção. Cada slide deve aumentar o interesse. Não repita ideias. Construa uma linha de raciocínio que leve a uma conclusão clara.
-- Último slide: Fechamento com reflexão e chamada para ação.
-- Tom: Confiante, direto e levemente provocador. Sem agradar todo mundo. Sem suavizar demais a mensagem. Pode gerar leve desconforto.
-- Filtros obrigatórios: Corte qualquer parte que pareça aula. Corte explicações óbvias. Corte excesso de contexto. Mantenha apenas o que gera impacto ou identificação.
-- Objetivo: Prender atenção nos primeiros segundos, gerar identificação profunda, aumentar percepção de autoridade, fazer o leitor continuar até o final.
-
-REGRAS GERAIS:
-- NÃO use emojis em nenhuma parte do conteúdo (nem no título, nem na legenda, nem no carrossel).
-- Adapte todo o conteúdo ao tom de voz detectado na transcrição.
-- Responda em português brasileiro.
-
-Transcrição do vídeo:
----
-{transcription}
----
-
-Responda EXATAMENTE neste formato (use os marcadores abaixo):
-===TOM===
-[tom detectado]
-===TITULO===
-[título]
-===LEGENDA===
-[legenda completa com hashtags e CTA, sem emojis]
-===CARROSSEL===
-[carrossel completo com cada slide identificado]"""
+    prompt = (
+        "Voce e um especialista em criacao de conteudo para redes sociais.\n\n"
+        "Com base na transcricao de um video abaixo, faca o seguinte:\n\n"
+        "1. Identifique o TOM DE VOZ predominante da transcricao (profissional, casual, educativo, motivacional, tecnico, etc.)\n"
+        "2. Crie um TITULO curto e chamativo para o video (maximo 10 palavras)\n"
+        "3. Crie uma LEGENDA para Instagram/redes sociais com hashtags e chamada para acao. Maximo 300 palavras.\n"
+        "4. Crie um texto para CARROSSEL de Instagram seguindo estas instrucoes rigorosas:\n\n"
+        "INSTRUCOES DO CARROSSEL:\n"
+        "- Linguagem: direta, simples e natural. Sem linguagem academica, tecnica ou rebuscada. Frases curtas e impactantes. Soe como alguem experiente falando, nao como um robo ensinando.\n"
+        "- Slide 1 (gancho): Precisa gerar impacto imediato. Use tensao, contraste ou dor clara. Evite frases genericas ou cliches. O leitor deve pensar 'isso e sobre mim'.\n"
+        "- Slides 2 a 6: Desenvolvimento com progressao logica e retencao. Cada slide deve aumentar o interesse. Nao repita ideias. Construa uma linha de raciocinio que leve a uma conclusao clara.\n"
+        "- Ultimo slide: Fechamento com reflexao e chamada para acao.\n"
+        "- Tom: Confiante, direto e levemente provocador. Sem agradar todo mundo. Sem suavizar demais a mensagem. Pode gerar leve desconforto.\n"
+        "- Filtros obrigatorios: Corte qualquer parte que pareca aula. Corte explicacoes obvias. Corte excesso de contexto. Mantenha apenas o que gera impacto ou identificacao.\n"
+        "- Objetivo: Prender atencao nos primeiros segundos, gerar identificacao profunda, aumentar percepcao de autoridade, fazer o leitor continuar ate o final.\n\n"
+        "REGRAS GERAIS:\n"
+        "- NAO use emojis em nenhuma parte do conteudo (nem no titulo, nem na legenda, nem no carrossel).\n"
+        "- Adapte todo o conteudo ao tom de voz detectado na transcricao.\n"
+        "- Responda em portugues brasileiro, com acentos e cedilhas normalmente.\n\n"
+        "Transcricao do video:\n---\n"
+        f"{transcription}\n"
+        "---\n\n"
+        "Responda EXATAMENTE neste formato (use os marcadores abaixo):\n"
+        "===TOM===\n[tom detectado]\n"
+        "===TITULO===\n[titulo]\n"
+        "===LEGENDA===\n[legenda completa com hashtags e CTA, sem emojis]\n"
+        "===CARROSSEL===\n[carrossel completo com cada slide identificado]"
+    )
 
     message = client.messages.create(
         model="claude-sonnet-4-6",
