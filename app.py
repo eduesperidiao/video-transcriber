@@ -49,7 +49,7 @@ def _get_key(name):
 GROQ_KEY = _get_key("GROQ_API_KEY")
 ANTHROPIC_KEY = _get_key("ANTHROPIC_API_KEY")
 
-APP_VERSION = "v8"
+APP_VERSION = "v9"
 
 # --- Configuracao da pagina ---
 st.set_page_config(
@@ -386,19 +386,27 @@ if not keys_ok:
     st.stop()
 
 # Diagnostico de chaves
-groq_ok = GROQ_KEY.startswith("gsk_")
-anthropic_ok = ANTHROPIC_KEY.startswith("sk-ant-")
-if not groq_ok or not anthropic_ok:
-    if not groq_ok:
-        st.warning(
-            "GROQ_API_KEY parece incorreta (esperado: comeca com gsk_). "
-            "Tamanho atual: %d caracteres, inicio: '%s...'" % (len(GROQ_KEY), GROQ_KEY[:8])
-        )
-    if not anthropic_ok:
-        st.warning(
-            "ANTHROPIC_API_KEY parece incorreta (esperado: comeca com sk-ant-). "
-            "Tamanho atual: %d caracteres, inicio: '%s...'" % (len(ANTHROPIC_KEY), ANTHROPIC_KEY[:8])
-        )
+_ant_raw = ""
+_ant_source = "nenhuma"
+try:
+    _ant_raw = st.secrets.get("ANTHROPIC_API_KEY", "")
+    if _ant_raw:
+        _ant_source = "st.secrets"
+except Exception:
+    pass
+if not _ant_raw:
+    _ant_raw = os.getenv("ANTHROPIC_API_KEY", "")
+    if _ant_raw:
+        _ant_source = "env"
+
+with st.expander("Diagnostico de chaves (debug)"):
+    st.text("Fonte da chave Anthropic: " + _ant_source)
+    st.text("Tipo: " + str(type(_ant_raw)))
+    st.text("Tamanho bruto: %d" % len(str(_ant_raw)))
+    st.text("Tamanho limpo: %d" % len(ANTHROPIC_KEY))
+    st.text("Primeiros 15 chars brutos: " + repr(str(_ant_raw)[:15]))
+    st.text("Primeiros 15 chars limpos: " + repr(ANTHROPIC_KEY[:15]))
+    st.text("GROQ tamanho: %d, inicio: %s" % (len(GROQ_KEY), GROQ_KEY[:8]))
 
 # --- Area de entrada ---
 st.subheader("Enviar videos")
