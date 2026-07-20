@@ -22,19 +22,34 @@ from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
 
-# --- Carregar variaveis de ambiente ---
+# --- Carregar chaves de API ---
 load_dotenv(Path(__file__).parent / ".env", override=True)
 
-def _clean_key(val):
+
+def _get_key(name):
+    val = ""
+    try:
+        val = st.secrets.get(name, "")
+    except Exception:
+        pass
+    if not val:
+        val = os.getenv(name, "")
     if not val:
         return ""
-    val = val.strip().strip('"').strip("'").strip()
-    return val.encode("ascii", errors="ignore").decode("ascii")
+    if isinstance(val, bytes):
+        val = val.decode("utf-8", errors="ignore")
+    val = val.strip()
+    cleaned = ""
+    for ch in val:
+        if 32 <= ord(ch) < 127:
+            cleaned += ch
+    return cleaned
 
-GROQ_KEY = _clean_key(os.getenv("GROQ_API_KEY", ""))
-ANTHROPIC_KEY = _clean_key(os.getenv("ANTHROPIC_API_KEY", ""))
 
-APP_VERSION = "v7"
+GROQ_KEY = _get_key("GROQ_API_KEY")
+ANTHROPIC_KEY = _get_key("ANTHROPIC_API_KEY")
+
+APP_VERSION = "v8"
 
 # --- Configuracao da pagina ---
 st.set_page_config(
@@ -219,19 +234,35 @@ def generate_content(transcription, api_key):
         "messages": [{"role": "user", "content": full_prompt}],
     }, ensure_ascii=True)
 
+    clean_key = ""
+    for ch in api_key:
+        if 32 <= ord(ch) < 127:
+            clean_key += ch
+
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
         data=body.encode("ascii"),
         headers={
             "Content-Type": "application/json",
-            "x-api-key": api_key,
+            "x-api-key": clean_key,
             "anthropic-version": "2023-06-01",
         },
     )
 
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        raw_bytes = resp.read()
-        result = json.loads(raw_bytes.decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            raw_bytes = resp.read()
+            result = json.loads(raw_bytes.decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise RuntimeError(
+                "Chave Anthropic invalida (401). "
+                "Tamanho da chave: %d chars, inicio: '%s...'. "
+                "Reconfigure em Settings > Secrets no Streamlit Cloud."
+                % (len(clean_key), clean_key[:12])
+            )
+        body_err = e.read().decode("utf-8", errors="ignore") if hasattr(e, "read") else ""
+        raise RuntimeError("API Anthropic erro %d: %s" % (e.code, body_err))
 
     raw_text = result["content"][0]["text"]
     return parse_generated_content(raw_text)
@@ -332,8 +363,7 @@ def display_result(result, key_prefix=""):
 
 
 # --- Verificar chaves ---
-keys_ok = bool(GROQ_KEY and GROQ_KEY != "SUA_CHAVE_GROQ_AQUI"
-               and ANTHROPIC_KEY and ANTHROPIC_KEY != "SUA_CHAVE_ANTHROPIC_AQUI")
+keys_ok = bool(GROQ_KEY and ANTHROPIC_KEY)
 
 # --- Interface principal ---
 st.title("Transforme videos em carrosseis")
@@ -344,11 +374,31 @@ st.markdown(
 st.caption("Versao: " + APP_VERSION)
 
 if not keys_ok:
-    st.error(
-        "As chaves de API nao estao configuradas. "
-        "Edite o arquivo .env na pasta do projeto com suas chaves da Groq e Anthropic."
+    st.error("As chaves de API nao estao configuradas.")
+    if not GROQ_KEY:
+        st.warning("GROQ_API_KEY nao encontrada")
+    if not ANTHROPIC_KEY:
+        st.warning("ANTHROPIC_API_KEY nao encontrada")
+    st.info(
+        "Configure as chaves em Settings > Secrets no Streamlit Cloud, "
+        "ou no arquivo .env para uso local."
     )
     st.stop()
+
+# Diagnostico de chaves
+groq_ok = GROQ_KEY.startswith("gsk_")
+anthropic_ok = ANTHROPIC_KEY.startswith("sk-ant-")
+if not groq_ok or not anthropic_ok:
+    if not groq_ok:
+        st.warning(
+            "GROQ_API_KEY parece incorreta (esperado: comeca com gsk_). "
+            "Tamanho atual: %d caracteres, inicio: '%s...'" % (len(GROQ_KEY), GROQ_KEY[:8])
+        )
+    if not anthropic_ok:
+        st.warning(
+            "ANTHROPIC_API_KEY parece incorreta (esperado: comeca com sk-ant-). "
+            "Tamanho atual: %d caracteres, inicio: '%s...'" % (len(ANTHROPIC_KEY), ANTHROPIC_KEY[:8])
+        )
 
 # --- Area de entrada ---
 st.subheader("Enviar videos")
