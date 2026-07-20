@@ -25,10 +25,16 @@ from dotenv import load_dotenv
 # --- Carregar variaveis de ambiente ---
 load_dotenv(Path(__file__).parent / ".env", override=True)
 
-GROQ_KEY = os.getenv("GROQ_API_KEY", "")
-ANTHROPIC_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+def _clean_key(val):
+    if not val:
+        return ""
+    val = val.strip().strip('"').strip("'").strip()
+    return val.encode("ascii", errors="ignore").decode("ascii")
 
-APP_VERSION = "v6"
+GROQ_KEY = _clean_key(os.getenv("GROQ_API_KEY", ""))
+ANTHROPIC_KEY = _clean_key(os.getenv("ANTHROPIC_API_KEY", ""))
+
+APP_VERSION = "v7"
 
 # --- Configuracao da pagina ---
 st.set_page_config(
