@@ -16,8 +16,6 @@ import streamlit as st
 import tempfile
 import subprocess
 import json
-import re
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
@@ -47,13 +45,12 @@ def _get_key(name):
 
 
 GROQ_KEY = _get_key("GROQ_API_KEY")
-ANTHROPIC_KEY = _get_key("ANTHROPIC_API_KEY")
 
-APP_VERSION = "v9"
+APP_VERSION = "v10"
 
 # --- Configuracao da pagina ---
 st.set_page_config(
-    page_title="Transforme videos em carrosseis",
+    page_title="Transcritor de Videos",
     page_icon="\U0001f3ac",
     layout="wide",
 )
@@ -185,90 +182,7 @@ def transcribe_audio(audio_path, api_key):
     return response
 
 
-def parse_generated_content(raw_text):
-    sections = {}
-    markers = ["TOM", "TITULO", "LEGENDA", "CARROSSEL"]
-    for marker in markers:
-        pattern = rf"==={marker}===\s*(.*?)(?====\w|$)"
-        match = re.search(pattern, raw_text, re.DOTALL)
-        if match:
-            sections[marker.lower()] = match.group(1).strip()
-    if not sections:
-        return {"raw": raw_text}
-    return sections
-
-
-def generate_content(transcription, api_key):
-    prompt = (
-        "Voce e um especialista em criacao de conteudo para redes sociais.\n\n"
-        "Com base na transcricao de um video abaixo, faca o seguinte:\n\n"
-        "1. Identifique o TOM DE VOZ predominante da transcricao\n"
-        "2. Crie um TITULO curto e chamativo para o video (maximo 10 palavras)\n"
-        "3. Crie uma LEGENDA para Instagram com hashtags e chamada para acao. Maximo 300 palavras.\n"
-        "4. Crie um texto para CARROSSEL de Instagram seguindo estas instrucoes:\n\n"
-        "INSTRUCOES DO CARROSSEL:\n"
-        "- Linguagem direta, simples e natural. Frases curtas e impactantes.\n"
-        "- Slide 1 (gancho): impacto imediato, tensao ou dor clara.\n"
-        "- Slides 2 a 6: progressao logica, cada slide aumenta o interesse.\n"
-        "- Ultimo slide: fechamento com reflexao e chamada para acao.\n"
-        "- Tom confiante, direto e levemente provocador.\n"
-        "- Corte tudo que pareca aula, explicacao obvia ou excesso de contexto.\n\n"
-        "REGRAS:\n"
-        "- NAO use emojis.\n"
-        "- Responda em portugues brasileiro, com acentos e cedilhas.\n\n"
-        "Transcricao do video:\n---\n"
-    )
-
-    full_prompt = prompt + transcription + (
-        "\n---\n\n"
-        "Responda EXATAMENTE neste formato:\n"
-        "===TOM===\n[tom detectado]\n"
-        "===TITULO===\n[titulo]\n"
-        "===LEGENDA===\n[legenda completa com hashtags e CTA]\n"
-        "===CARROSSEL===\n[carrossel completo com cada slide identificado]"
-    )
-
-    body = json.dumps({
-        "model": "claude-sonnet-4-6",
-        "max_tokens": 4096,
-        "messages": [{"role": "user", "content": full_prompt}],
-    }, ensure_ascii=True)
-
-    clean_key = ""
-    for ch in api_key:
-        if 32 <= ord(ch) < 127:
-            clean_key += ch
-
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=body.encode("ascii"),
-        headers={
-            "Content-Type": "application/json",
-            "x-api-key": clean_key,
-            "anthropic-version": "2023-06-01",
-        },
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            raw_bytes = resp.read()
-            result = json.loads(raw_bytes.decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
-            raise RuntimeError(
-                "Chave Anthropic invalida (401). "
-                "Tamanho da chave: %d chars, inicio: '%s...'. "
-                "Reconfigure em Settings > Secrets no Streamlit Cloud."
-                % (len(clean_key), clean_key[:12])
-            )
-        body_err = e.read().decode("utf-8", errors="ignore") if hasattr(e, "read") else ""
-        raise RuntimeError("API Anthropic erro %d: %s" % (e.code, body_err))
-
-    raw_text = result["content"][0]["text"]
-    return parse_generated_content(raw_text)
-
-
-def process_single_video(video_path, video_name, groq_key, anthropic_key, status_container):
+def process_single_video(video_path, video_name, groq_key, status_container):
 
     # Extrair audio
     with status_container.status("Extraindo audio...", expanded=True) as status:
@@ -288,28 +202,15 @@ def process_single_video(video_path, video_name, groq_key, anthropic_key, status
             word_count = len(transcription.split())
             status.update(label="Transcricao completa (%d palavras)" % word_count, state="complete")
         except Exception as e:
-            st.error("Erro na transcricao: %s" % str(e))
-            return None
-
-    # Gerar conteudo
-    with status_container.status("Gerando conteudo com IA...", expanded=True) as status:
-        try:
-            content = generate_content(transcription, anthropic_key)
-            status.update(label="Conteudo gerado com sucesso!", state="complete")
-        except Exception as e:
             tb = traceback.format_exc()
-            st.error("Erro ao gerar conteudo: %s\n\nTraceback:\n%s" % (str(e), tb))
+            st.error("Erro na transcricao: %s\n\n%s" % (str(e), tb))
             return None
 
     result = {
         "video_name": video_name,
         "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "transcription": transcription,
-        "tom": content.get("tom", ""),
-        "titulo": content.get("titulo", ""),
-        "legenda": content.get("legenda", ""),
-        "carrossel": content.get("carrossel", ""),
-        "raw": content.get("raw", ""),
+        "word_count": len(transcription.split()),
     }
 
     save_history(result)
@@ -317,96 +218,43 @@ def process_single_video(video_path, video_name, groq_key, anthropic_key, status
 
 
 def display_result(result, key_prefix=""):
-    if result.get("raw") and not result.get("titulo"):
-        st.markdown(result["raw"])
-        st.code(result["raw"], language=None)
-        return
-
-    if result.get("tom"):
-        st.markdown("**Tom detectado:** " + result["tom"])
-
-    tab1, tab2, tab3, tab4 = st.tabs([
-        "Transcricao", "Titulo", "Legenda", "Carrossel"
-    ])
-
-    with tab1:
-        st.text_area(
-            "Texto transcrito",
-            result["transcription"],
-            height=250,
-            key=key_prefix + "_transcription",
-            label_visibility="collapsed",
-        )
+    st.text_area(
+        "Texto transcrito",
+        result["transcription"],
+        height=300,
+        key=key_prefix + "_transcription",
+        label_visibility="collapsed",
+    )
+    col1, col2 = st.columns(2)
+    with col1:
         st.download_button(
             "Baixar transcricao (.txt)",
             result["transcription"],
-            file_name="transcricao.txt",
+            file_name=result.get("video_name", "transcricao") + ".txt",
             mime="text/plain",
-            key=key_prefix + "_dl_trans",
+            key=key_prefix + "_dl_txt",
         )
-
-    with tab2:
-        st.markdown("### " + result["titulo"])
-        st.code(result["titulo"], language=None)
-
-    with tab3:
-        st.markdown(result["legenda"])
-        st.divider()
-        st.caption("Copiar legenda:")
-        st.code(result["legenda"], language=None)
-
-    with tab4:
-        st.markdown(result["carrossel"])
-        st.divider()
-        st.caption("Copiar carrossel:")
-        st.code(result["carrossel"], language=None)
+    with col2:
+        st.metric("Palavras", result.get("word_count", len(result["transcription"].split())))
 
 
 # --- Verificar chaves ---
-keys_ok = bool(GROQ_KEY and ANTHROPIC_KEY)
+keys_ok = bool(GROQ_KEY)
 
 # --- Interface principal ---
-st.title("Transforme videos em carrosseis")
+st.title("Transcritor de Videos")
 st.markdown(
-    '<p class="subtitle">Envie videos ou cole links e receba: transcricao, titulo, legenda e texto para carrossel.</p>',
+    '<p class="subtitle">Envie videos ou cole links e receba a transcricao completa.</p>',
     unsafe_allow_html=True,
 )
-st.caption("Versao: " + APP_VERSION)
 
 if not keys_ok:
-    st.error("As chaves de API nao estao configuradas.")
-    if not GROQ_KEY:
-        st.warning("GROQ_API_KEY nao encontrada")
-    if not ANTHROPIC_KEY:
-        st.warning("ANTHROPIC_API_KEY nao encontrada")
+    st.error("A chave GROQ_API_KEY nao esta configurada.")
     st.info(
-        "Configure as chaves em Settings > Secrets no Streamlit Cloud, "
+        "Configure em Settings > Secrets no Streamlit Cloud, "
         "ou no arquivo .env para uso local."
     )
     st.stop()
-
-# Diagnostico de chaves
-_ant_raw = ""
-_ant_source = "nenhuma"
-try:
-    _ant_raw = st.secrets.get("ANTHROPIC_API_KEY", "")
-    if _ant_raw:
-        _ant_source = "st.secrets"
-except Exception:
-    pass
-if not _ant_raw:
-    _ant_raw = os.getenv("ANTHROPIC_API_KEY", "")
-    if _ant_raw:
-        _ant_source = "env"
-
-with st.expander("Diagnostico de chaves (debug)"):
-    st.text("Fonte da chave Anthropic: " + _ant_source)
-    st.text("Tipo: " + str(type(_ant_raw)))
-    st.text("Tamanho bruto: %d" % len(str(_ant_raw)))
-    st.text("Tamanho limpo: %d" % len(ANTHROPIC_KEY))
-    st.text("Primeiros 15 chars brutos: " + repr(str(_ant_raw)[:15]))
-    st.text("Primeiros 15 chars limpos: " + repr(ANTHROPIC_KEY[:15]))
-    st.text("GROQ tamanho: %d, inicio: %s" % (len(GROQ_KEY), GROQ_KEY[:8]))
 
 # --- Area de entrada ---
 st.subheader("Enviar videos")
@@ -444,7 +292,7 @@ if total_videos > 0:
 
 # --- Processar ---
 if total_videos > 0:
-    if st.button("Transcrever e Gerar Conteudo", type="primary", use_container_width=True):
+    if st.button("Transcrever", type="primary", use_container_width=True):
 
         results = []
 
@@ -466,7 +314,7 @@ if total_videos > 0:
                 status_container = st.container()
                 result = process_single_video(
                     video_path, uploaded_file.name,
-                    GROQ_KEY, ANTHROPIC_KEY, status_container,
+                    GROQ_KEY, status_container,
                 )
                 if result:
                     results.append(result)
@@ -489,12 +337,12 @@ if total_videos > 0:
 
                 result = process_single_video(
                     video_path, video_name,
-                    GROQ_KEY, ANTHROPIC_KEY, status_container,
+                    GROQ_KEY, status_container,
                 )
                 if result:
                     results.append(result)
 
-            progress.progress(1.0, text="Processamento concluido!")
+            progress.progress(1.0, text="Pronto!")
 
         if results:
             st.divider()
