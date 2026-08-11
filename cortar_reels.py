@@ -105,7 +105,7 @@ def dividir_audio(audio_path, destino):
     """Divide o audio em pedacos de CHUNK_SECONDS para caber no limite da API."""
     padrao = os.path.join(destino, "parte_%04d.mp3")
     rodar([
-        "ffmpeg", "-i", audio_path, "-f", "segment",
+        "ffmpeg", "-i", audio_path, "-vn", "-f", "segment",
         "-segment_time", str(CHUNK_SECONDS),
         "-ac", "1", "-b:a", "64k", "-y", padrao,
     ])
